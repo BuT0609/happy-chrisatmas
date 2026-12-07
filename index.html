@@ -95,7 +95,7 @@
 
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x03050a, 0.016);
+    scene.fog = new THREE.FogExp2(0x03050a, 0.014);
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -112,15 +112,15 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.2;
     container.appendChild(renderer.domElement);
 
     const renderScene = new RenderPass(scene, camera);
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      1.35,
-      0.55,
-      0.18
+      1.45,
+      0.6,
+      0.16
     );
     const composer = new EffectComposer(renderer);
     composer.addPass(renderScene);
@@ -130,8 +130,8 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.enablePan = false;
-    controls.minDistance = 12;
-    controls.maxDistance = 42;
+    controls.minDistance = 10;
+    controls.maxDistance = 45;
     controls.maxPolarAngle = Math.PI * 0.56;
     controls.minPolarAngle = Math.PI * 0.18;
     controls.target.set(0, 1.2, 0);
@@ -144,8 +144,8 @@
       const ctx = canvas.getContext('2d');
       const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
       grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-      grad.addColorStop(0.22, 'rgba(255, 248, 225, 0.9)');
-      grad.addColorStop(0.55, 'rgba(255, 210, 120, 0.28)');
+      grad.addColorStop(0.22, 'rgba(255, 248, 225, 0.92)');
+      grad.addColorStop(0.55, 'rgba(255, 210, 120, 0.3)');
       grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 64, 64);
@@ -153,45 +153,60 @@
     }
     const glowTex = createGlowTexture();
 
-    // ==================== 开场“一束光”击落粒子流 ====================
-    const BEAM_COUNT = 260;
-    const beamPositions = new Float32Array(BEAM_COUNT * 3);
-    const beamColors = new Float32Array(BEAM_COUNT * 3);
-    const beamStart = new THREE.Vector3(7.5, 22.0, 4.0); // 从右上方高空射下
-    const beamHit = new THREE.Vector3(0.0, -4.8, 0.0);   // 击中圣诞树底部中心点亮
-
-    for (let i = 0; i < BEAM_COUNT; i++) {
-      beamPositions[i * 3] = beamStart.x;
-      beamPositions[i * 3 + 1] = beamStart.y;
-      beamPositions[i * 3 + 2] = beamStart.z;
-      beamColors[i * 3] = 1.6;
-      beamColors[i * 3 + 1] = 1.35;
-      beamColors[i * 3 + 2] = 0.75;
-    }
-
-    const beamGeometry = new THREE.BufferGeometry();
-    beamGeometry.setAttribute('position', new THREE.BufferAttribute(beamPositions, 3));
-    beamGeometry.setAttribute('color', new THREE.BufferAttribute(beamColors, 3));
-
-    const beamMaterial = new THREE.PointsMaterial({
-      size: 0.34,
-      map: glowTex,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    const beamPoints = new THREE.Points(beamGeometry, beamMaterial);
-    scene.add(beamPoints);
-
-    // ==================== 圣诞树粒子系统 ====================
     const TREE_HEIGHT = 12.5;
     const TREE_BASE_Y = -4.8;
     const TREE_MAX_RADIUS = 4.6;
 
+    // ==================== 1. 开场“一束光直击地面” ====================
+    const BEAM_TOP_Y = 24.0;
+    const BEAM_GROUND_Y = TREE_BASE_Y;
+
+    // 实心垂直光柱线（确保任何帧率下都是一道清晰连贯的光束）
+    const beamLineGeo = new THREE.BufferGeometry();
+    const beamLinePositions = new Float32Array([
+      0, BEAM_TOP_Y, 0,
+      0, BEAM_TOP_Y, 0
+    ]);
+    beamLineGeo.setAttribute('position', new THREE.BufferAttribute(beamLinePositions, 3));
+    const beamLineMat = new THREE.LineBasicMaterial({
+      color: 0xfff3c4,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending
+    });
+    const beamLine = new THREE.Line(beamLineGeo, beamLineMat);
+    scene.add(beamLine);
+
+    // 光束光头与落点闪光粒子
+    const BEAM_PARTICLES = 140;
+    const beamPartPos = new Float32Array(BEAM_PARTICLES * 3);
+    const beamPartColors = new Float32Array(BEAM_PARTICLES * 3);
+    for (let i = 0; i < BEAM_PARTICLES; i++) {
+      beamPartPos[i * 3] = 0;
+      beamPartPos[i * 3 + 1] = BEAM_TOP_Y;
+      beamPartPos[i * 3 + 2] = 0;
+      beamPartColors[i * 3] = 1.8;
+      beamPartColors[i * 3 + 1] = 1.5;
+      beamPartColors[i * 3 + 2] = 0.85;
+    }
+    const beamPartGeo = new THREE.BufferGeometry();
+    beamPartGeo.setAttribute('position', new THREE.BufferAttribute(beamPartPos, 3));
+    beamPartGeo.setAttribute('color', new THREE.BufferAttribute(beamPartColors, 3));
+    const beamPartMat = new THREE.PointsMaterial({
+      size: 0.48,
+      map: glowTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const beamParticles = new THREE.Points(beamPartGeo, beamPartMat);
+    scene.add(beamParticles);
+
+    // ==================== 2. 圣诞树粒子系统 ====================
     const SPIRAL_COUNT = 2600;
-    const BODY_COUNT = 4800;
+    const BODY_COUNT = 5200;
     const STAR_COUNT = 550;
     const RING_COUNT = 1600;
     const TOTAL_TREE = SPIRAL_COUNT + BODY_COUNT + STAR_COUNT + RING_COUNT;
@@ -236,7 +251,7 @@
       particleType[idx] = 2;
     }
 
-    // 双螺旋金色光带（受光束击中后自下而上/盘旋点亮）
+    // 双螺旋金色光带
     const SPIRAL_TURNS = 5.5;
     for (let i = 0; i < SPIRAL_COUNT; i++, idx++) {
       const progress = i / SPIRAL_COUNT;
@@ -255,7 +270,7 @@
       baseColors[idx * 3 + 1] = c.g * 1.25;
       baseColors[idx * 3 + 2] = c.b * 1.25;
 
-      revealOrder[idx] = 0.04 + progress * 0.46 + Math.random() * 0.02;
+      revealOrder[idx] = 0.05 + progress * 0.45 + Math.random() * 0.02;
       twinklePhase[idx] = Math.random() * Math.PI * 2;
       particleType[idx] = 0;
     }
@@ -291,7 +306,7 @@
       particleType[idx] = 1;
     }
 
-    // 底部星轨光环（光束击中后最先向外扩散）
+    // 底部地面星轨光环（光束击中地面后最先向外扩散）
     const ringRadii = [3.6, 5.0, 6.4, 7.8];
     for (let i = 0; i < RING_COUNT; i++, idx++) {
       const ringIdx = i % ringRadii.length;
@@ -308,11 +323,12 @@
       baseColors[idx * 3 + 1] = c.g * fade;
       baseColors[idx * 3 + 2] = c.b * fade;
 
-      revealOrder[idx] = 0.0 + (ringIdx / ringRadii.length) * 0.22 + Math.random() * 0.03;
+      revealOrder[idx] = 0.0 + (ringIdx / ringRadii.length) * 0.2 + Math.random() * 0.03;
       twinklePhase[idx] = Math.random() * Math.PI * 2;
       particleType[idx] = 3;
     }
 
+    // 预生成大范围全屏炸裂速度向量
     for (let i = 0; i < TOTAL_TREE; i++) {
       const tx = targetPositions[i * 3];
       const ty = targetPositions[i * 3 + 1];
@@ -322,11 +338,15 @@
       positions[i * 3 + 1] = ty;
       positions[i * 3 + 2] = tz;
 
-      const dir = new THREE.Vector3(tx, ty - 1.0, tz).normalize();
-      const speed = 6 + Math.random() * 14;
-      explodeVelocities[i * 3] = dir.x * speed + (Math.random() - 0.5) * 5;
-      explodeVelocities[i * 3 + 1] = dir.y * speed + (Math.random() - 0.5) * 5;
-      explodeVelocities[i * 3 + 2] = dir.z * speed + (Math.random() - 0.5) * 5;
+      const dir = new THREE.Vector3(
+        tx + (Math.random() - 0.5) * 8,
+        ty - 1.0 + (Math.random() - 0.5) * 8,
+        tz + (Math.random() - 0.5) * 8
+      ).normalize();
+      const speed = 22 + Math.random() * 34;
+      explodeVelocities[i * 3] = dir.x * speed;
+      explodeVelocities[i * 3 + 1] = dir.y * speed;
+      explodeVelocities[i * 3 + 2] = dir.z * speed;
     }
 
     const treeGeometry = new THREE.BufferGeometry();
@@ -334,11 +354,11 @@
     treeGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
     const treeMaterial = new THREE.PointsMaterial({
-      size: 0.24,
+      size: 0.25,
       map: glowTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.96,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -346,16 +366,16 @@
     const treePoints = new THREE.Points(treeGeometry, treeMaterial);
     scene.add(treePoints);
 
-    // ==================== 背景飘雪 ====================
+    // ==================== 3. 背景漫天飘雪 ====================
     const SNOW_COUNT = 900;
     const snowPositions = new Float32Array(SNOW_COUNT * 3);
     const snowSpeeds = new Float32Array(SNOW_COUNT);
     const snowDrift = new Float32Array(SNOW_COUNT);
 
     for (let i = 0; i < SNOW_COUNT; i++) {
-      snowPositions[i * 3] = (Math.random() - 0.5) * 44;
+      snowPositions[i * 3] = (Math.random() - 0.5) * 48;
       snowPositions[i * 3 + 1] = Math.random() * 28 - 8;
-      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 44;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 48;
       snowSpeeds[i] = 0.018 + Math.random() * 0.032;
       snowDrift[i] = Math.random() * Math.PI * 2;
     }
@@ -363,7 +383,7 @@
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
     const snowMat = new THREE.PointsMaterial({
-      size: 0.16,
+      size: 0.17,
       color: 0xdceaff,
       map: glowTex,
       transparent: true,
@@ -374,7 +394,7 @@
     const snowPoints = new THREE.Points(snowGeo, snowMat);
     scene.add(snowPoints);
 
-    // ==================== 交互控制 ====================
+    // ==================== 4. 交互：全屏级星辰炸裂与重组 ====================
     let isGrowthComplete = false;
     let explodeEnergy = 0;
     let pointerDownPos = { x: 0, y: 0 };
@@ -390,34 +410,39 @@
       if (!isGrowthComplete) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       const duration = performance.now() - pointerDownTime;
-      if (dist < 6 && duration < 280) {
+      if (dist < 8 && duration < 300) {
         triggerExplosion();
       }
     });
 
     function triggerExplosion() {
-      explodeEnergy = 1.0;
+      explodeEnergy = 1.45;
       for (let i = 0; i < TOTAL_TREE; i++) {
         const tx = targetPositions[i * 3];
         const ty = targetPositions[i * 3 + 1];
         const tz = targetPositions[i * 3 + 2];
-        const dir = new THREE.Vector3(
-          tx + (Math.random() - 0.5) * 2.5,
-          ty - 1.0 + (Math.random() - 0.5) * 2.5,
-          tz + (Math.random() - 0.5) * 2.5
+
+        // 结合径向向外 + 随机三维散射，让星辰铺满整个视口
+        const radial = new THREE.Vector3(tx, ty - 1.2, tz).normalize();
+        const randomDir = new THREE.Vector3(
+          Math.random() - 0.5,
+          Math.random() - 0.5,
+          Math.random() - 0.5
         ).normalize();
-        const force = 0.75 + Math.random() * 0.85;
-        currentOffsets[i * 3] += dir.x * force;
-        currentOffsets[i * 3 + 1] += dir.y * force;
-        currentOffsets[i * 3 + 2] += dir.z * force;
+        const dir = radial.multiplyScalar(0.55).addScaledVector(randomDir, 0.85).normalize();
+
+        const burst = 2.4 + Math.random() * 2.8;
+        currentOffsets[i * 3] += dir.x * burst;
+        currentOffsets[i * 3 + 1] += dir.y * burst;
+        currentOffsets[i * 3 + 2] += dir.z * burst;
       }
     }
 
-    // ==================== 时间轴：0~1.3s 光束击落，1.1~7.8s 圣诞树生长 ====================
+    // ==================== 5. 主循环 ====================
     const clock = new THREE.Clock();
-    const BEAM_DURATION = 1.3;
-    const TREE_GROW_START = 1.05;
-    const TREE_GROW_DURATION = 6.6;
+    const BEAM_DURATION = 0.95;      // 0 ~ 0.95s 光束直击地面
+    const TREE_GROW_START = 0.85;    // 击中地面后立即开始生长
+    const TREE_GROW_DURATION = 6.5;
     const greetingEl = document.getElementById('greeting');
     const hintEl = document.getElementById('hint');
 
@@ -426,32 +451,53 @@
 
       const elapsed = clock.getElapsedTime();
 
-      // 1. 更新开场光束（0 ~ 1.3s）
-      if (elapsed <= BEAM_DURATION + 0.25) {
-        const beamProgress = Math.min(elapsed / BEAM_DURATION, 1.0);
-        const easedBeam = 1 - Math.pow(1 - beamProgress, 3);
-        beamMaterial.opacity = beamProgress < 1.0 ? 0.95 : Math.max(0, 1 - (elapsed - BEAM_DURATION) * 4);
+      // 一束光从正上方直击地面
+      if (elapsed <= BEAM_DURATION + 0.35) {
+        const p = Math.min(elapsed / BEAM_DURATION, 1.0);
+        const easedP = 1 - Math.pow(1 - p, 2.6);
+        const tipY = THREE.MathUtils.lerp(BEAM_TOP_Y, BEAM_GROUND_Y, easedP);
 
-        const bArr = beamGeometry.attributes.position.array;
-        for (let i = 0; i < BEAM_COUNT; i++) {
-          const trail = (i / BEAM_COUNT) * 0.26;
-          const p = Math.max(0, Math.min(1, (easedBeam - trail)));
-          const spread = (1 - p) * 0.35;
-          bArr[i * 3] = THREE.MathUtils.lerp(beamStart.x, beamHit.x, p) + (Math.random() - 0.5) * spread;
-          bArr[i * 3 + 1] = THREE.MathUtils.lerp(beamStart.y, beamHit.y, p) + (Math.random() - 0.5) * spread;
-          bArr[i * 3 + 2] = THREE.MathUtils.lerp(beamStart.z, beamHit.z, p) + (Math.random() - 0.5) * spread;
-        }
-        beamGeometry.attributes.position.needsUpdate = true;
+        // 光柱从顶端连贯延伸到当前光头位置
+        const lineArr = beamLineGeo.attributes.position.array;
+        lineArr[0] = 0;
+        lineArr[1] = BEAM_TOP_Y;
+        lineArr[2] = 0;
+        lineArr[3] = 0;
+        lineArr[4] = tipY;
+        lineArr[5] = 0;
+        beamLineGeo.attributes.position.needsUpdate = true;
 
-        // 光束击中瞬间给树体一点初始冲击波
-        if (beamProgress >= 0.92 && elapsed < BEAM_DURATION + 0.05 && explodeEnergy === 0) {
-          explodeEnergy = 0.45;
+        const fadeOut = p >= 1.0 ? Math.max(0, 1 - (elapsed - BEAM_DURATION) / 0.35) : 1.0;
+        beamLineMat.opacity = 0.95 * fadeOut;
+
+        // 光束拖尾与击中地面后的扩散光点
+        const bArr = beamPartGeo.attributes.position.array;
+        for (let i = 0; i < BEAM_PARTICLES; i++) {
+          if (p < 1.0) {
+            const trailRatio = i / BEAM_PARTICLES;
+            const py = Math.min(BEAM_TOP_Y, tipY + trailRatio * 6.5);
+            const jitter = (1 - trailRatio) * 0.25;
+            bArr[i * 3] = (Math.random() - 0.5) * jitter;
+            bArr[i * 3 + 1] = py;
+            bArr[i * 3 + 2] = (Math.random() - 0.5) * jitter;
+          } else {
+            // 击中地面瞬间向四周溅射星火
+            const angle = (i / BEAM_PARTICLES) * Math.PI * 2 * 3;
+            const hitAge = elapsed - BEAM_DURATION;
+            const r = hitAge * 26 * (0.4 + (i % 7) * 0.12);
+            bArr[i * 3] = Math.cos(angle) * r;
+            bArr[i * 3 + 1] = BEAM_GROUND_Y + Math.max(0, (0.25 - hitAge) * 8);
+            bArr[i * 3 + 2] = Math.sin(angle) * r;
+          }
         }
-      } else if (beamMaterial.visible) {
-        beamMaterial.visible = false;
+        beamPartGeo.attributes.position.needsUpdate = true;
+        beamPartMat.opacity = fadeOut;
+      } else {
+        beamLine.visible = false;
+        beamParticles.visible = false;
       }
 
-      // 2. 圣诞树生长进度
+      // 圣诞树生长进度
       const growElapsed = Math.max(0, elapsed - TREE_GROW_START);
       const growthProgress = Math.min(growElapsed / TREE_GROW_DURATION, 1.0);
 
@@ -467,8 +513,9 @@
 
       treePoints.rotation.y = elapsed * 0.22;
 
+      // 较慢的阻尼衰减，让炸裂星辰充分飞散到全屏后再回拢
       if (explodeEnergy > 0.001) {
-        explodeEnergy *= 0.92;
+        explodeEnergy *= 0.94;
       } else {
         explodeEnergy = 0;
       }
@@ -496,13 +543,13 @@
         }
 
         if (explodeEnergy > 0.001) {
-          currentOffsets[i3] += explodeVelocities[i3] * explodeEnergy * 0.045;
-          currentOffsets[i3 + 1] += explodeVelocities[i3 + 1] * explodeEnergy * 0.045;
-          currentOffsets[i3 + 2] += explodeVelocities[i3 + 2] * explodeEnergy * 0.045;
+          currentOffsets[i3] += explodeVelocities[i3] * explodeEnergy * 0.055;
+          currentOffsets[i3 + 1] += explodeVelocities[i3 + 1] * explodeEnergy * 0.055;
+          currentOffsets[i3 + 2] += explodeVelocities[i3 + 2] * explodeEnergy * 0.055;
         }
-        currentOffsets[i3] *= 0.91;
-        currentOffsets[i3 + 1] *= 0.91;
-        currentOffsets[i3 + 2] *= 0.91;
+        currentOffsets[i3] *= 0.945;
+        currentOffsets[i3 + 1] *= 0.945;
+        currentOffsets[i3 + 2] *= 0.945;
 
         let ringWaveY = 0;
         if (particleType[i] === 3) {
@@ -515,7 +562,7 @@
         posAttr.array[i3 + 2] = targetPositions[i3 + 2] * spawnScale + currentOffsets[i3 + 2];
 
         const twinkle = 0.72 + 0.38 * Math.sin(elapsed * 3.4 + twinklePhase[i]);
-        const boost = 1.0 + explodeEnergy * 0.85;
+        const boost = 1.0 + Math.min(explodeEnergy, 1.2) * 0.95;
         const brightness = localAlpha * twinkle * boost;
 
         colAttr.array[i3] = baseColors[i3] * brightness;
